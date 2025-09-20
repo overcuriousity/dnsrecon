@@ -1,0 +1,11 @@
+Flask
+networkx
+requests
+python-dateutil
+Werkzeug
+urllib3
+dnspython
+gunicorn
+redis
+python-dotenv
+psycopg2-binary
