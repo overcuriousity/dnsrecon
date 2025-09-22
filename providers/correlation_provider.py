@@ -1,4 +1,4 @@
-# dnsrecon/providers/correlation_provider.py
+# DNScope/providers/correlation_provider.py
 
 import re
 from typing import Dict, Any, List

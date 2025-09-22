@@ -1,8 +1,9 @@
-# dnsrecon-reduced/app.py
+# DNScope-reduced/app.py
 
 """
-Flask application entry point for DNSRecon web interface.
+Flask application entry point for DNScope web interface.
 Provides REST API endpoints and serves the web interface with user session support.
+UPDATED: Added /api/config endpoint for graph polling optimization settings.
 """
 
 import json
@@ -28,7 +29,7 @@ def get_user_scanner():
     """
     Retrieves the scanner for the current session, or creates a new one if none exists.
     """
-    current_flask_session_id = session.get('dnsrecon_session_id')
+    current_flask_session_id = session.get('DNScope_session_id')
     
     if current_flask_session_id:
         existing_scanner = session_manager.get_session(current_flask_session_id)
@@ -41,7 +42,7 @@ def get_user_scanner():
     if not new_scanner:
         raise Exception("Failed to create new scanner session")
     
-    session['dnsrecon_session_id'] = new_session_id
+    session['DNScope_session_id'] = new_session_id
     session.permanent = True
     
     return new_session_id, new_scanner
@@ -51,6 +52,21 @@ def get_user_scanner():
 def index():
     """Serve the main web interface."""
     return render_template('index.html')
+
+
+@app.route('/api/config', methods=['GET'])
+def get_config():
+    """Get configuration settings for frontend."""
+    try:
+        return jsonify({
+            'success': True,
+            'config': {
+                'graph_polling_node_threshold': config.graph_polling_node_threshold
+            }
+        })
+    except Exception as e:
+        traceback.print_exc()
+        return jsonify({'success': False, 'error': f'Internal server error: {str(e)}'}), 500
 
 
 @app.route('/api/scan/start', methods=['POST'])

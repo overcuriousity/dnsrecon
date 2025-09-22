@@ -1,4 +1,4 @@
-# dnsrecon-reduced/core/scanner.py
+# DNScope-reduced/core/scanner.py
 
 import threading
 import traceback
@@ -35,7 +35,7 @@ class ScanStatus:
 
 class Scanner:
     """
-    Main scanning orchestrator for DNSRecon passive reconnaissance.
+    Main scanning orchestrator for DNScope passive reconnaissance.
     UNIFIED: Combines comprehensive features with improved display formatting.
     """
 

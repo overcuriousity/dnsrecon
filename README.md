@@ -1,17 +1,16 @@
-# DNSRecon - Passive Infrastructure Reconnaissance Tool
+# DNScope - Passive Infrastructure Reconnaissance Tool
 
-DNSRecon is an interactive, passive reconnaissance tool designed to map adversary infrastructure. It operates on a "free-by-default" model, ensuring core functionality without subscriptions, while allowing power users to enhance its capabilities with paid API keys. It is aimed at cybersecurity researchers, pentesters, and administrators who want to understand the public footprint of a target domain.
+DNScope is an interactive, passive reconnaissance tool designed to map adversary infrastructure. It operates on a "free-by-default" model, ensuring core functionality without subscriptions, while allowing power users to enhance its capabilities with paid API keys. It is aimed at cybersecurity researchers, pentesters, and administrators who want to understand the public footprint of a target domain.
 
-**Repo Link:** [https://github.com/overcuriousity/dnsrecon](https://github.com/overcuriousity/dnsrecon)
-<img width="1322" height="1252" alt="image" src="https://github.com/user-attachments/assets/89944144-5d23-43e3-ae55-8672e93c1896" />
+**Repo Link:** [https://github.com/overcuriousity/DNScope](https://github.com/overcuriousity/DNScope)
 
 -----
 
 ## Concept and Philosophy
 
-The core philosophy of DNSRecon is to provide a comprehensive and accurate map of a target's infrastructure using only **passive data sources** by default. This means that, out of the box, DNSRecon will not send any traffic to the target's servers. Instead, it queries public and historical data sources to build a picture of the target's online presence. This approach is ideal for researchers and pentesters who want to gather intelligence without alerting the target, and for administrators who want to see what information about their own infrastructure is publicly available.
+The core philosophy of DNScope is to provide a comprehensive and accurate map of a target's infrastructure using only **passive data sources** by default. This means that, out of the box, DNScope will not send any traffic to the target's servers. Instead, it queries public and historical data sources to build a picture of the target's online presence. This approach is ideal for researchers and pentesters who want to gather intelligence without alerting the target, and for administrators who want to see what information about their own infrastructure is publicly available.
 
-For power users who require more in-depth information, DNSRecon can be configured to use API keys for services like Shodan, which provides a wealth of information about internet-connected devices. However, this is an optional feature, and the core functionality of the tool will always remain free and passive.
+For power users who require more in-depth information, DNScope can be configured to use API keys for services like Shodan, which provides a wealth of information about internet-connected devices. However, this is an optional feature, and the core functionality of the tool will always remain free and passive.
 
 -----
 
@@ -35,7 +34,7 @@ For power users who require more in-depth information, DNSRecon can be configure
 
 ## Technical Architecture
 
-DNSRecon is a web-based application built with a modern technology stack:
+DNScope is a web-based application built with a modern technology stack:
 
   * **Backend**: The backend is a **Flask** application that provides a REST API for the frontend and manages the scanning process.
   * **Scanning Engine**: The core scanning engine is a multi-threaded Python application that uses a provider-based architecture to query different data sources.
@@ -47,7 +46,7 @@ DNSRecon is a web-based application built with a modern technology stack:
 
 ## Data Sources
 
-DNSRecon queries the following data sources:
+DNScope queries the following data sources:
 
   * **DNS**: Standard DNS lookups (A, AAAA, CNAME, MX, NS, SOA, TXT).
   * **crt.sh**: A certificate transparency log that provides information about SSL/TLS certificates.
@@ -94,8 +93,8 @@ You should see `PONG` as the response.
 ### 2\. Clone the Project
 
 ```bash
-git clone https://github.com/overcuriousity/dnsrecon
-cd dnsrecon
+git clone https://github.com/overcuriousity/DNScope
+cd DNScope
 ```
 
 ### 3\. Install Python Dependencies
@@ -124,7 +123,7 @@ The `requirements.txt` file contains the following dependencies:
 
 ### 4\. Configure the Application
 
-DNSRecon is configured using a `.env` file. You can copy the provided example file and edit it to suit your needs:
+DNScope is configured using a `.env` file. You can copy the provided example file and edit it to suit your needs:
 
 ```bash
 cp .env.example .env
@@ -168,30 +167,30 @@ gunicorn --workers 4 --bind 0.0.0.0:5000 app:app
 
 ## Systemd Service
 
-To run DNSRecon as a service that starts automatically on boot, you can use `systemd`.
+To run DNScope as a service that starts automatically on boot, you can use `systemd`.
 
 ### 1\. Create a `.service` file
 
 Create a new service file in `/etc/systemd/system/`:
 
 ```bash
-sudo nano /etc/systemd/system/dnsrecon.service
+sudo nano /etc/systemd/system/DNScope.service
 ```
 
 ### 2\. Add the Service Configuration
 
-Paste the following configuration into the file. **Remember to replace `/path/to/your/dnsrecon` and `your_user` with your actual project path and username.**
+Paste the following configuration into the file. **Remember to replace `/path/to/your/DNScope` and `your_user` with your actual project path and username.**
 
 ```ini
 [Unit]
-Description=DNSRecon Application
+Description=DNScope Application
 After=network.target
 
 [Service]
 User=your_user
 Group=your_user
-WorkingDirectory=/path/to/your/dnsrecon
-ExecStart=/path/to/your/dnsrecon/venv/bin/gunicorn --workers 4 --bind 0.0.0.0:5000 app:app
+WorkingDirectory=/path/to/your/DNScope
+ExecStart=/path/to/your/DNScope/venv/bin/gunicorn --workers 4 --bind 0.0.0.0:5000 app:app
 Restart=always
 Environment="SECRET_KEY=your-super-secret-and-random-key"
 Environment="FLASK_ENV=production"
@@ -208,14 +207,14 @@ Reload the `systemd` daemon, enable the service to start on boot, and then start
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable dnsrecon.service
-sudo systemctl start dnsrecon.service
+sudo systemctl enable DNScope.service
+sudo systemctl start DNScope.service
 ```
 
 You can check the status of the service at any time with:
 
 ```bash
-sudo systemctl status dnsrecon.service
+sudo systemctl status DNScope.service
 ```
 
 -----
@@ -245,14 +244,14 @@ rm -rf cache/*
 ### 4\. Restart the Service
 
 ```bash
-sudo systemctl restart dnsrecon.service
+sudo systemctl restart DNScope.service
 ```
 
 -----
 
 ## Extensibility
 
-DNSRecon is designed to be extensible, and adding new providers is a straightforward process. To add a new provider, you will need to create a new Python file in the `providers` directory that inherits from the `BaseProvider` class. The new provider will need to implement the following methods:
+DNScope is designed to be extensible, and adding new providers is a straightforward process. To add a new provider, you will need to create a new Python file in the `providers` directory that inherits from the `BaseProvider` class. The new provider will need to implement the following methods:
 
   * `get_name()`: Return the name of the provider.
   * `get_display_name()`: Return a display-friendly name for the provider.

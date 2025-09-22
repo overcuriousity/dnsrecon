@@ -1,7 +1,7 @@
-# dnsrecon-reduced/utils/__init__.py
+# DNScope-reduced/utils/__init__.py
 
 """
-Utility modules for DNSRecon.
+Utility modules for DNScope.
 Contains helper functions, export management, and supporting utilities.
 """
 

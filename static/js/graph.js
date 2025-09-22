@@ -1,8 +1,8 @@
-// dnsrecon-reduced/static/js/graph.js
+// DNScope-reduced/static/js/graph.js
 /**
- * Graph visualization module for DNSRecon
+ * Graph visualization module for DNScope
  * Handles network graph rendering using vis.js with proper large entity node hiding
- * UPDATED: Now compatible with a strictly flat, unified data model for attributes.
+ * UPDATED: Added manual refresh button for polling optimization when graph becomes large
  */
 const contextMenuCSS = `
 .graph-context-menu {
@@ -71,6 +71,10 @@ class GraphManager {
         // Track large entity members for proper hiding
         this.largeEntityMembers = new Set();
         this.isScanning = false;
+        
+        // Manual refresh button for polling optimization
+        this.manualRefreshButton = null;
+        this.manualRefreshHandler = null; // Store the handler
 
         this.options = {
             nodes: {
@@ -254,6 +258,7 @@ class GraphManager {
 
     /**
      * Add interactive graph controls
+     * UPDATED: Added manual refresh button for polling optimization
      */
     addGraphControls() {
         const controlsContainer = document.createElement('div');
@@ -264,6 +269,9 @@ class GraphManager {
             <button class="graph-control-btn" id="graph-cluster" title="Cluster Nodes">[CLUSTER]</button>
             <button class="graph-control-btn" id="graph-unhide" title="Unhide All">[UNHIDE]</button>
             <button class="graph-control-btn" id="graph-revert" title="Revert Last Action">[REVERT]</button>
+            <button class="graph-control-btn manual-refresh-btn" id="graph-manual-refresh" 
+                    title="Manual Refresh - Auto-refresh disabled due to large graph" 
+                    style="display: none;">[REFRESH]</button>
         `;
 
         this.container.appendChild(controlsContainer);
@@ -274,6 +282,35 @@ class GraphManager {
         document.getElementById('graph-cluster').addEventListener('click', () => this.toggleClustering());
         document.getElementById('graph-unhide').addEventListener('click', () => this.unhideAll());
         document.getElementById('graph-revert').addEventListener('click', () => this.revertLastAction());
+        
+        // Manual refresh button - handler will be set by main app
+        this.manualRefreshButton = document.getElementById('graph-manual-refresh');
+        // If a handler was set before the button existed, attach it now
+        if (this.manualRefreshButton && this.manualRefreshHandler) {
+            this.manualRefreshButton.addEventListener('click', this.manualRefreshHandler);
+        }
+    }
+    
+    /**
+     * Set the manual refresh button click handler
+     * @param {Function} handler - Function to call when manual refresh is clicked
+     */
+    setManualRefreshHandler(handler) {
+        this.manualRefreshHandler = handler;
+        // If the button already exists, attach the handler
+        if (this.manualRefreshButton && typeof handler === 'function') {
+            this.manualRefreshButton.addEventListener('click', handler);
+        }
+    }
+    
+    /**
+     * Show or hide the manual refresh button
+     * @param {boolean} show - Whether to show the button
+     */
+    showManualRefreshButton(show) {
+        if (this.manualRefreshButton) {
+            this.manualRefreshButton.style.display = show ? 'inline-block' : 'none';
+        }
     }
     
     addFilterPanel() {
@@ -607,7 +644,7 @@ class GraphManager {
     formatEdgeLabel(relationshipType, confidence) {
         if (!relationshipType) return '';
 
-        const confidenceText = confidence >= 0.8 ? '●' : confidence >= 0.6 ? '◐' : '○';
+        const confidenceText = confidence >= 0.8 ? '●' : confidence >= 0.6 ? '●' : '○';
         return `${relationshipType} ${confidenceText}`;
     }
     
@@ -1417,7 +1454,7 @@ class GraphManager {
 
         menuItems += `
                 <li data-action="hide" data-node-id="${nodeId}">
-                    <span class="menu-icon">👁️‍🗨️</span>
+                    <span class="menu-icon">👻</span>
                     <span>Hide Node</span>
                 </li>
                 <li data-action="delete" data-node-id="${nodeId}">

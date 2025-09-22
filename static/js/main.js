@@ -1,21 +1,26 @@
 /**
- * Main application logic for DNSRecon web interface
+ * Main application logic for DNScope web interface
  * Handles UI interactions, API communication, and data flow
  * UPDATED: Now compatible with a strictly flat, unified data model for attributes.
  */
 
-class DNSReconApp {
+class DNScopeApp {
     constructor() {
-        console.log('DNSReconApp constructor called');
+        console.log('DNScopeApp constructor called');
         this.graphManager = null;
         this.scanStatus = 'idle';
-        this.pollInterval = null;
+        this.statusPollInterval = null;      // Separate status polling
+        this.graphPollInterval = null;       // Separate graph polling
         this.currentSessionId = null;
         
         this.elements = {};
         
         this.isScanning = false;
         this.lastGraphUpdate = null;
+        
+        // Graph polling optimization
+        this.graphPollingNodeThreshold = 500;  // Default, will be loaded from config
+        this.graphPollingEnabled = true;
         
         this.init();
     }
@@ -24,7 +29,7 @@ class DNSReconApp {
      * Initialize the application
      */
     init() {
-        console.log('DNSReconApp init called');
+        console.log('DNScopeApp init called');
         document.addEventListener('DOMContentLoaded', () => {
             console.log('DOM loaded, initializing application...');
             try {
@@ -35,15 +40,31 @@ class DNSReconApp {
                 this.loadProviders();
                 this.initializeEnhancedModals();
                 this.addCheckboxStyling();
+                this.loadConfig();  // Load configuration including threshold
                 
                 this.updateGraph();
                 
-                console.log('DNSRecon application initialized successfully');
+                console.log('DNScope application initialized successfully');
             } catch (error) {
-                console.error('Failed to initialize DNSRecon application:', error);
+                console.error('Failed to initialize DNScope application:', error);
                 this.showError(`Initialization failed: ${error.message}`);
             }
         });
+    }
+
+    /**
+     * Load configuration from backend
+     */
+    async loadConfig() {
+        try {
+            const response = await this.apiCall('/api/config');
+            if (response.success) {
+                this.graphPollingNodeThreshold = response.config.graph_polling_node_threshold;
+                console.log(`Graph polling threshold set to: ${this.graphPollingNodeThreshold} nodes`);
+            }
+        } catch (error) {
+            console.warn('Failed to load config, using defaults:', error);
+        }
     }
         
     /**
@@ -263,16 +284,51 @@ class DNSReconApp {
     }
     
     /**
-     * Initialize graph visualization
+     * Initialize graph visualization with manual refresh button
      */
     initializeGraph() {
         try {
             console.log('Initializing graph manager...');
             this.graphManager = new GraphManager('network-graph');
+            
+            // Set up manual refresh handler
+            this.graphManager.setManualRefreshHandler(() => {
+                console.log('Manual graph refresh requested');
+                this.updateGraph();
+            });
+            
             console.log('Graph manager initialized successfully');
         } catch (error) {
             console.error('Failed to initialize graph manager:', error);
             this.showError('Failed to initialize graph visualization');
+        }
+    }
+
+    /**
+     * Check if graph polling should be enabled based on node count
+     */
+    shouldEnableGraphPolling() {
+        if (!this.graphManager || !this.graphManager.nodes) {
+            return true;
+        }
+        
+        const nodeCount = this.graphManager.nodes.length;
+        return nodeCount <= this.graphPollingNodeThreshold;
+    }
+    
+    /**
+     * Update manual refresh button visibility and state.
+     * The button will be visible whenever auto-polling is disabled,
+     * and enabled only when a scan is in progress.
+     */
+    updateManualRefreshButton() {
+        if (!this.graphManager || !this.graphManager.manualRefreshButton) return;
+
+        const shouldShow = !this.graphPollingEnabled;
+        this.graphManager.showManualRefreshButton(shouldShow);
+
+        if (shouldShow) {
+            this.graphManager.manualRefreshButton.disabled = false;
         }
     }
     
@@ -324,18 +380,21 @@ class DNSReconApp {
 
                 if (clearGraph) {
                     this.graphManager.clear();
+                    this.graphPollingEnabled = true; // Reset polling when starting fresh
                 }
                 
                 console.log(`Scan started for ${target} with depth ${maxDepth}`);
                 
-                // Start polling immediately with faster interval for responsiveness
-                this.startPolling();
+                // Start optimized polling
+                this.startOptimizedPolling();
                 
                 // Force an immediate status update
                 console.log('Forcing immediate status update...');
                 setTimeout(() => {
                     this.updateStatus();
-                    this.updateGraph();
+                    if (this.graphPollingEnabled) {
+                        this.updateGraph();
+                    }
                 }, 100);
                 
             } else {
@@ -348,6 +407,35 @@ class DNSReconApp {
             this.setUIState('idle');
         }
     }
+
+    /**
+     * Start optimized polling with separate status and graph intervals
+     */
+    startOptimizedPolling() {
+        console.log('=== STARTING OPTIMIZED POLLING ===');
+        
+        this.stopPolling(); // Stop any existing polling
+        
+        // Always poll status for progress bar
+        this.statusPollInterval = setInterval(() => {
+            this.updateStatus();
+            this.loadProviders();
+        }, 2000);
+        
+        // Only poll graph if enabled
+        if (this.graphPollingEnabled) {
+            this.graphPollInterval = setInterval(() => {
+                this.updateGraph();
+            }, 2000);
+            console.log('Graph polling started');
+        } else {
+            console.log('Graph polling disabled due to node count');
+        }
+        
+        this.updateManualRefreshButton();
+        console.log(`Optimized polling started - Status: enabled, Graph: ${this.graphPollingEnabled ? 'enabled' : 'disabled'}`);
+    }
+
     /**
      * Scan stop with immediate UI feedback
      */
@@ -374,15 +462,8 @@ class DNSReconApp {
                     this.updateStatus();
                 }, 100);
                 
-                // Continue polling for a bit to catch the status change
-                this.startPolling(500); // Fast polling to catch status change
-                
-                // Stop fast polling after 10 seconds
-                setTimeout(() => {
-                    if (this.scanStatus === 'stopped' || this.scanStatus === 'idle') {
-                        this.stopPolling();
-                    }
-                }, 10000);
+                // Continue status polling for a bit to catch the status change
+                // No need to resume graph polling
                 
             } else {
                 throw new Error(response.error || 'Failed to stop scan');
@@ -458,7 +539,7 @@ class DNSReconApp {
             
             // Get the filename from headers or create one
             const contentDisposition = response.headers.get('content-disposition');
-            let filename = 'dnsrecon_export.json';
+            let filename = 'DNScope_export.json';
             if (contentDisposition) {
                 const filenameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
                 if (filenameMatch) {
@@ -573,12 +654,20 @@ class DNSReconApp {
      */
     stopPolling() {
         console.log('=== STOPPING POLLING ===');
-        if (this.pollInterval) {
-            clearInterval(this.pollInterval);
-            this.pollInterval = null;
+        
+        if (this.statusPollInterval) {
+            clearInterval(this.statusPollInterval);
+            this.statusPollInterval = null;
         }
+        
+        if (this.graphPollInterval) {
+            clearInterval(this.graphPollInterval);
+            this.graphPollInterval = null;
+        }
+        
+        this.updateManualRefreshButton();
     }
-    
+
     /**
      * Status update with better error handling
      */
@@ -611,7 +700,7 @@ class DNSReconApp {
     }
     
     /**
-     * Update graph from server
+     * Update graph from server with polling optimization
      */
     async updateGraph() {
         try {
@@ -626,10 +715,28 @@ class DNSReconApp {
                 console.log('- Nodes:', graphData.nodes ? graphData.nodes.length : 0);
                 console.log('- Edges:', graphData.edges ? graphData.edges.length : 0);
                 
-                // FIXED: Always update graph, even if empty - let GraphManager handle placeholder
+                // Always update graph, even if empty - let GraphManager handle placeholder
                 if (this.graphManager) {
                     this.graphManager.updateGraph(graphData);
                     this.lastGraphUpdate = Date.now();
+                    
+                    // Check if we should disable graph polling after this update
+                    const nodeCount = graphData.nodes ? graphData.nodes.length : 0;
+                    const shouldEnablePolling = nodeCount <= this.graphPollingNodeThreshold;
+                    
+                    if (this.graphPollingEnabled && !shouldEnablePolling) {
+                        console.log(`Graph polling disabled: ${nodeCount} nodes exceeds threshold of ${this.graphPollingNodeThreshold}`);
+                        this.graphPollingEnabled = false;
+                        this.showWarning(`Graph auto-refresh disabled: ${nodeCount} nodes exceed threshold of ${this.graphPollingNodeThreshold}. Use manual refresh button.`);
+                        
+                        // Stop graph polling but keep status polling
+                        if (this.graphPollInterval) {
+                            clearInterval(this.graphPollInterval);
+                            this.graphPollInterval = null;
+                        }
+                        
+                        this.updateManualRefreshButton();
+                    }
                     
                     // Update relationship count in status
                     const edgeCount = graphData.edges ? graphData.edges.length : 0;
@@ -639,7 +746,7 @@ class DNSReconApp {
                 }
             } else {
                 console.error('Graph update failed:', response);
-                // FIXED: Show placeholder when graph update fails
+                // Show placeholder when graph update fails
                 if (this.graphManager && this.graphManager.container) {
                     const placeholder = this.graphManager.container.querySelector('.graph-placeholder');
                     if (placeholder) {
@@ -650,7 +757,7 @@ class DNSReconApp {
             
         } catch (error) {
             console.error('Failed to update graph:', error);
-            // FIXED: Show placeholder on error
+            // Show placeholder on error
             if (this.graphManager && this.graphManager.container) {
                 const placeholder = this.graphManager.container.querySelector('.graph-placeholder');
                 if (placeholder) {
@@ -659,7 +766,6 @@ class DNSReconApp {
             }
         }
     }
-
     
     /**
      * Update status display elements
@@ -737,8 +843,6 @@ class DNSReconApp {
             case 'running':
                 this.setUIState('scanning', task_queue_size);
                 this.showSuccess('Scan is running');
-                // Increase polling frequency for active scans
-                this.startPolling(5000); // Poll every 5 second for running scans
                 this.updateConnectionStatus('active');
                 break;
                 
@@ -748,8 +852,9 @@ class DNSReconApp {
                 this.showSuccess('Scan completed successfully');
                 this.updateConnectionStatus('completed');
                 this.loadProviders();
-                // Force a final graph update
-                console.log('Scan completed - forcing final graph update');
+                
+                // Do final graph update when scan completes
+                console.log('Scan completed - performing final graph update');
                 setTimeout(() => this.updateGraph(), 100);
                 break;
                 
@@ -820,6 +925,7 @@ class DNSReconApp {
 
         switch (state) {
             case 'scanning':
+            case 'running':
                 this.isScanning = true;
                 if (this.graphManager) {
                     this.graphManager.isScanning = true;
@@ -852,12 +958,12 @@ class DNSReconApp {
                     this.graphManager.isScanning = false;
                 }
                 if (this.elements.startScan) {
-                    this.elements.startScan.disabled = !isQueueEmpty;
+                    this.elements.startScan.disabled = false;
                     this.elements.startScan.classList.remove('loading');
                     this.elements.startScan.innerHTML = '<span class="btn-icon">[RUN]</span><span>Start Reconnaissance</span>';
                 }
                 if (this.elements.addToGraph) {
-                    this.elements.addToGraph.disabled = !isQueueEmpty;
+                    this.elements.addToGraph.disabled = false;
                     this.elements.addToGraph.classList.remove('loading');
                 }
                 if (this.elements.stopScan) {
@@ -867,6 +973,9 @@ class DNSReconApp {
                 if (this.elements.targetInput) this.elements.targetInput.disabled = false;
                 if (this.elements.maxDepth) this.elements.maxDepth.disabled = false;
                 if (this.elements.configureSettings) this.elements.configureSettings.disabled = false;
+                
+                // Update manual refresh button visibility
+                this.updateManualRefreshButton();
                 break;
         }
     }
@@ -2680,5 +2789,5 @@ style.textContent = `
 document.head.appendChild(style);
 
 // Initialize application when page loads
-console.log('Creating DNSReconApp instance...');
-const app = new DNSReconApp();
+console.log('Creating DNScopeApp instance...');
+const app = new DNScopeApp();

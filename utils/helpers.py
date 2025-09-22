@@ -1,4 +1,4 @@
-# dnsrecon-reduced/utils/helpers.py
+# DNScope-reduced/utils/helpers.py
 
 import ipaddress
 from typing import Union
