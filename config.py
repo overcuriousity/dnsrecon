@@ -22,7 +22,7 @@ class Config:
         # --- General Settings ---
         self.default_recursion_depth = 2
         self.default_timeout = 60
-        self.max_concurrent_requests = 1
+        self.max_concurrent_requests = 10
         self.large_entity_threshold = 100
         self.max_retries_per_target = 8
         

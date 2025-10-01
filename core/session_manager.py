@@ -25,10 +25,6 @@ class SessionManager:
 
         self.redis_client = redis.StrictRedis(db=0, decode_responses=False)
         self.session_timeout = session_timeout_minutes * 60  # Convert to seconds
-        self.lock = threading.Lock()
-        
-        # FIXED: Add a creation lock to prevent race conditions
-        self.creation_lock = threading.Lock()
         
         # Start cleanup thread
         self.cleanup_thread = threading.Thread(target=self._cleanup_loop, daemon=True)
@@ -40,7 +36,7 @@ class SessionManager:
         """Prepare SessionManager for pickling."""
         state = self.__dict__.copy()
         # Exclude unpickleable attributes - Redis client and threading objects
-        unpicklable_attrs = ['lock', 'cleanup_thread', 'redis_client', 'creation_lock']
+        unpicklable_attrs = ['cleanup_thread', 'redis_client']
         for attr in unpicklable_attrs:
             if attr in state:
                 del state[attr]
@@ -51,8 +47,6 @@ class SessionManager:
         self.__dict__.update(state)
         # Re-initialize unpickleable attributes
         self.redis_client = redis.StrictRedis(db=0, decode_responses=False)
-        self.lock = threading.Lock()
-        self.creation_lock = threading.Lock()
         self.cleanup_thread = threading.Thread(target=self._cleanup_loop, daemon=True)
         self.cleanup_thread.start()
 
@@ -68,8 +62,8 @@ class SessionManager:
         """
         FIXED: Create a new user session with thread-safe creation to prevent duplicates.
         """
-        # FIXED: Use creation lock to prevent race conditions
-        with self.creation_lock:
+        # Lock to prevent race conditions in a distributed environment
+        with self.redis_client.lock("DNScope:create_session_lock", timeout=10):
             session_id = str(uuid.uuid4())
             print(f"=== CREATING SESSION {session_id} IN REDIS ===")
             
